@@ -1,7 +1,8 @@
 using BepInEx;
 using UnityEngine;
+using UnityEngine.XR;
 
-[BepInPlugin("com.tuusuario.gillamovement", "Gilla Movement Mod", "1.0.0")]
+[BepInPlugin("com.tuusuario.gillamovement", "Gilla Movement Mod", "1.1.0")]
 public class MovementMod : BaseUnityPlugin
 {
     public static bool flyEnabled = false;
@@ -12,6 +13,10 @@ public class MovementMod : BaseUnityPlugin
     public float speedMultiplier = 2.5f;
     public Vector3 longArmsScale = new Vector3(1.5f, 1.5f, 1.5f);
 
+    private bool menuOpen = false;
+    private bool prevLeftStickClick = false;
+    private Rect panelRect = new Rect(25, 25, 260, 190);
+
     private Transform playerRoot;
     private Rigidbody playerRb;
     private Transform headCam;
@@ -20,7 +25,8 @@ public class MovementMod : BaseUnityPlugin
 
     void Update()
     {
-        // Si aún no hemos encontrado al jugador, intenta buscarlo (ajusta los nombres a los reales)
+        HandleMenuToggle();
+
         if (playerRoot == null)
         {
             var cam = Camera.main;
@@ -59,7 +65,57 @@ public class MovementMod : BaseUnityPlugin
         if (rightHand != null) rightHand.localScale = targetScale;
     }
 
-    // Funciones para activar/desactivar desde un menú o tecla
+    private void HandleMenuToggle()
+    {
+        bool pressed = IsLeftJoystickClicked();
+        if (pressed && !prevLeftStickClick)
+        {
+            menuOpen = !menuOpen;
+        }
+        prevLeftStickClick = pressed;
+
+        // Respaldo para pruebas en teclado/editor
+        if (Input.GetKeyDown(KeyCode.Tab))
+        {
+            menuOpen = !menuOpen;
+        }
+    }
+
+    private bool IsLeftJoystickClicked()
+    {
+        var leftHandDevice = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+        if (leftHandDevice.isValid &&
+            leftHandDevice.TryGetFeatureValue(CommonUsages.primary2DAxisClick, out bool clicked))
+        {
+            return clicked;
+        }
+        return false;
+    }
+
+    void OnGUI()
+    {
+        if (!menuOpen) return;
+        panelRect = GUI.Window(9042, panelRect, DrawModWindow, "Panel de Mods");
+    }
+
+    private void DrawModWindow(int windowId)
+    {
+        GUILayout.Space(6);
+        flyEnabled = GUILayout.Toggle(flyEnabled, " Fly");
+        speedEnabled = GUILayout.Toggle(speedEnabled, " Speed Boost");
+        longArmsEnabled = GUILayout.Toggle(longArmsEnabled, " Long Arms");
+
+        GUILayout.Space(10);
+        if (GUILayout.Button("Apagar todo"))
+        {
+            flyEnabled = false;
+            speedEnabled = false;
+            longArmsEnabled = false;
+        }
+
+        GUI.DragWindow(new Rect(0, 0, 10000, 24));
+    }
+
     public void ToggleFly() => flyEnabled = !flyEnabled;
     public void ToggleSpeed() => speedEnabled = !speedEnabled;
     public void ToggleLongArms() => longArmsEnabled = !longArmsEnabled;
